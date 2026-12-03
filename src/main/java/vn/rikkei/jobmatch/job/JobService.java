@@ -31,7 +31,7 @@ public class JobService {
             throw new BadRequestException("page phải >= 0, size từ 1 đến 50");
         }
         String lv = level == null || level.isBlank() ? null : level.trim().toUpperCase();
-        String sk = skill == null || skill.isBlank() ? null : skill.trim().toLowerCase();
+        String sk = skill == null || skill.isBlank() ? null : escapeLike(skill.trim().toLowerCase());
         PageRequest p = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "postedAt", "id"));
         return PageResponse.from(jobRepository.search(lv, sk, p).map(JobResponse::from));
     }
@@ -58,5 +58,11 @@ public class JobService {
                 r -> (String) r[0],
                 r -> ((Number) r[1]).longValue(),
                 Long::sum));
+    }
+
+    private static String escapeLike(String s) {
+        return s.replace("!", "!!")
+                .replace("%", "!%")
+                .replace("_", "!_");
     }
 }

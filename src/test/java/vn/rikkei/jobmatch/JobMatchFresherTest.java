@@ -12,6 +12,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -22,6 +23,9 @@ class JobMatchFresherTest {
 
     @Autowired
     private MockMvc mvc;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
 
     @Test
     void listJobs_onlyOpen_andSkillSubstringIgnoreCase() throws Exception {
@@ -154,5 +158,48 @@ class JobMatchFresherTest {
                 .andExpect(jsonPath("$.byLevel[1].level").value("FRESHER"))
                 .andExpect(jsonPath("$.byLevel[1].openJobs").value(1))
                 .andExpect(jsonPath("$.byLevel[1].applications").value(2));
+    }
+
+    @Test
+    void edgeCases_skillWildcards_malformedJson_tieBreaker_andEmptyStats() throws Exception {
+        mvc.perform(get("/api/jobs").param("skill", "%"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(0));
+
+        mvc.perform(get("/api/jobs").param("skill", "_"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(0));
+
+        mvc.perform(patch("/api/applications/1/status")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{bad"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("BAD_REQUEST"));
+
+        jdbcTemplate.update(
+                "INSERT INTO applications (job_id, candidate_email, status, applied_at) VALUES "
+                        + "(3, 'b@example.com', 'SUBMITTED', TIMESTAMP '2026-12-03 10:00:00'), "
+                        + "(3, 'a@example.com', 'SUBMITTED', TIMESTAMP '2026-12-03 10:00:00')");
+
+        mvc.perform(get("/api/jobs/3/applications"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(2)))
+                .andExpect(jsonPath("$[0].candidateEmail").value("b@example.com"))
+                .andExpect(jsonPath("$[1].candidateEmail").value("a@example.com"));
+
+        jdbcTemplate.execute("DELETE FROM applications");
+        jdbcTemplate.execute("DELETE FROM jobs");
+
+        mvc.perform(get("/api/jobs/stats"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.byLevel", hasSize(4)))
+                .andExpect(jsonPath("$.byLevel[0].openJobs").value(0))
+                .andExpect(jsonPath("$.byLevel[0].applications").value(0))
+                .andExpect(jsonPath("$.byLevel[1].openJobs").value(0))
+                .andExpect(jsonPath("$.byLevel[1].applications").value(0))
+                .andExpect(jsonPath("$.byLevel[2].openJobs").value(0))
+                .andExpect(jsonPath("$.byLevel[2].applications").value(0))
+                .andExpect(jsonPath("$.byLevel[3].openJobs").value(0))
+                .andExpect(jsonPath("$.byLevel[3].applications").value(0));
     }
 }

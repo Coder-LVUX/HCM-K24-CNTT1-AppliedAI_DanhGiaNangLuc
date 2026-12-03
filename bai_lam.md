@@ -3,7 +3,7 @@
 Họ tên: Nguyễn Lê Vũ
 Mã sinh viên: N24DTCN094
 Lớp: HCM-K24-CNTT1
-Repository:
+Repository: https://github.com/Coder-LVUX/HCM-K24-CNTT1-AppliedAI_DanhGiaNangLuc.git
 Công cụ AI đã dùng (ví dụ ChatGPT, Gemini, Claude, Copilot): Gemini, chatgpt
 
 ## 1. Nhật ký dùng AI (Mục 4.4 – tối thiểu 5 dòng, mỗi dòng đủ 4 cột)
